@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Time Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0e0e0e;
+    --surface: #161616;
+    --surface2: #1e1e1e;
+    --border: #2a2a2a;
+    --border2: #333;
+    --text: #e8e6e0;
+    --muted: #666;
+    --muted2: #444;
+    --accent: #c8f069;
+    --accent-dim: rgba(200,240,105,0.12);
+    --accent-dim2: rgba(200,240,105,0.06);
+    --pause-color: #5a5a5a;
+    --pause-dim: rgba(90,90,90,0.15);
+    --red: #f06969;
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  .layout { max-width: 760px; margin: 0 auto; padding: 48px 24px 80px; }
+
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 48px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .logo { font-family: var(--mono); font-size: 13px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+
+  .top-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+  .sync-status { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+  .sync-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted2); transition: background 0.3s; }
+  .sync-dot.synced { background: var(--accent); }
+  .sync-dot.syncing { background: #f0b869; animation: blink 1s ease-in-out infinite; }
+  .sync-dot.error { background: var(--red); }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; } 50% { opacity: 0.3; }
+  }
+
+  .btn-auth {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border: 1px solid var(--border2);
+    background: transparent;
+    color: var(--text);
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn-auth:hover { border-color: var(--accent); color: var(--accent); }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 32px;
+  }
+
+  .metric { background: var(--surface); padding: 20px 24px; }
+
+  .metric-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .metric-value {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 300;
+    color: var(--text);
+    letter-spacing: -0.02em;
+  }
+  .metric-value.accent { color: var(--accent); }
+
+  .input-section { margin-bottom: 24px; }
+  .input-row { display: flex; gap: 8px; align-items: center; }
+
+  .task-input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-family: var(--sans);
+    font-size: 14px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .task-input::placeholder { color: var(--muted); }
+  .task-input:focus { border-color: var(--border2); }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-weight: 400;
+    cursor: pointer;
+    border: none;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .btn-start { background: var(--accent); color: #0e0e0e; }
+  .btn-start:hover { background: #d4f57a; }
+  .btn-start:active { transform: scale(0.98); }
+  .btn-start:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+
+  .btn-stop {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    width: 100%;
+    justify-content: center;
+    margin-top: 12px;
+  }
+  .btn-stop:hover { border-color: var(--border2); background: #222; }
+
+  .btn-end {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    font-size: 11px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-family: var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-end:hover { border-color: var(--border2); color: var(--text); }
+
+  .active-card {
+    background: var(--accent-dim2);
+    border: 1px solid rgba(200,240,105,0.2);
+    border-radius: 12px;
+    padding: 20px 24px;
+    margin-bottom: 24px;
+    display: none;
+    animation: slideIn 0.2s ease;
+  }
+  .active-card.visible { display: block; }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .active-badge {
+    display: flex; align-items: center; gap: 6px;
+    font-family: var(--mono); font-size: 10px;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 6px;
+  }
+
+  .pulse {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+
+  .active-name { font-size: 16px; font-weight: 400; color: var(--text); margin-bottom: 8px; }
+  .active-timer { font-family: var(--mono); font-size: 32px; font-weight: 300; color: var(--accent); letter-spacing: -0.02em; }
+
+  .log-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+
+  .section-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+
+  .log-list { margin-bottom: 32px; }
+
+  .log-empty { padding: 24px 0; text-align: center; color: var(--muted); font-size: 13px; font-family: var(--mono); }
+
+  .log-entry {
+    display: grid;
+    grid-template-columns: 8px 1fr auto auto;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .log-entry:first-child { border-top: 1px solid var(--border); }
+
+  .dot { width: 6px; height: 6px; border-radius: 50%; margin: 0 auto; flex-shrink: 0; }
+  .dot-work { background: var(--accent); }
+  .dot-pause { background: var(--muted2); }
+
+  .entry-name { font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .entry-name.pause-name { color: var(--muted); font-style: italic; }
+  .entry-dur { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .entry-time { font-family: var(--mono); font-size: 11px; color: var(--muted2); white-space: nowrap; text-align: right; }
+
+  .history-section { margin-top: 8px; }
+
+  .day-card { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; overflow: hidden; transition: border-color 0.15s; }
+  .day-card:hover { border-color: var(--border2); }
+
+  .day-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 18px; cursor: pointer; user-select: none;
+    background: var(--surface); flex-wrap: wrap; gap: 8px;
+  }
+
+  .day-date { font-family: var(--mono); font-size: 12px; color: var(--text); }
+
+  .day-pills { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  .pill { font-family: var(--mono); font-size: 11px; padding: 3px 8px; border-radius: 4px; }
+  .pill-work { background: var(--accent-dim); color: var(--accent); }
+  .pill-tasks { background: var(--surface2); color: var(--muted); }
+  .pill-pause { background: var(--pause-dim); color: var(--pause-color); }
+
+  .chevron { font-size: 12px; color: var(--muted2); transition: transform 0.2s; margin-left: 4px; }
+
+  .day-entries { display: none; background: var(--surface2); border-top: 1px solid var(--border); padding: 4px 18px; }
+  .day-entries.open { display: block; }
+  .day-card.open .chevron { transform: rotate(180deg); }
+
+  .day-entry {
+    display: grid; grid-template-columns: 6px 1fr auto auto;
+    gap: 12px; align-items: center;
+    padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 12px;
+  }
+  .day-entry:last-child { border-bottom: none; }
+  .day-entry-name { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .day-entry-dur { font-family: var(--mono); color: var(--muted); }
+  .day-entry-time { font-family: var(--mono); font-size: 11px; color: var(--muted2); text-align: right; }
+
+  .no-history { text-align: center; color: var(--muted); font-family: var(--mono); font-size: 12px; padding: 24px 0; }
+
+  .danger-zone { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; }
+
+  .btn-clear {
+    background: transparent; color: var(--muted2); border: 1px solid var(--border);
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+    padding: 7px 14px; border-radius: 6px; cursor: pointer; transition: all 0.15s;
+  }
+  .btn-clear:hover { color: var(--red); border-color: var(--red); }
+
+  .toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--surface2); border: 1px solid var(--border2);
+    color: var(--text); font-family: var(--mono); font-size: 12px;
+    padding: 10px 20px; border-radius: 8px;
+    transition: transform 0.25s ease; z-index: 999; white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 500px) {
+    .metrics { grid-template-columns: 1fr; }
+    .layout { padding: 32px 16px 60px; }
+    .active-timer { font-size: 26px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <div class="top-bar">
+    <span class="logo">// time tracker</span>
+    <div class="top-right">
+      <div class="sync-status">
+        <div class="sync-dot" id="sync-dot"></div>
+        <span id="sync-label">not signed in</span>
+      </div>
+      <button class="btn-auth" id="auth-btn" onclick="handleAuth()">Sign in with Google</button>
+    </div>
+  </div>
+
+  <div class="metrics">
+    <div class="metric">
+      <div class="metric-label">Focused today</div>
+      <div class="metric-value accent" id="total-work">0h 00m</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">In pauses</div>
+      <div class="metric-value" id="total-pause">0h 00m</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Time blocks done</div>
+      <div class="metric-value" id="total-tasks">0</div>
+    </div>
+  </div>
+
+  <div class="input-section">
+    <div class="input-row">
+      <input type="text" class="task-input" id="task-input" placeholder="What are you working on?" autocomplete="off" />
+      <button class="btn btn-start" id="start-btn" onclick="startTask()">▶ Start</button>
+    </div>
+  </div>
+
+  <div class="active-card" id="active-card">
+    <div class="active-badge"><div class="pulse"></div> Live</div>
+    <div class="active-name" id="active-name"></div>
+    <div class="active-timer" id="active-timer">00:00:00</div>
+    <button class="btn btn-stop" onclick="stopTask()">■ Stop task</button>
+  </div>
+
+  <div class="log-list">
+    <div class="log-header">
+      <span class="section-label">Today's log</span>
+      <button class="btn-end" onclick="endDay()">End day &amp; save ↓</button>
+    </div>
+    <div id="log-entries"><div class="log-empty">— no entries yet —</div></div>
+  </div>
+
+  <div class="history-section">
+    <div class="section-label" style="margin-bottom:12px">Past days</div>
+    <div id="history-list"><div class="no-history">— no saved days —</div></div>
+  </div>
+
+  <div class="danger-zone">
+    <button class="btn-clear" onclick="clearAll()">Clear all data</button>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+
+<script>
+const CLIENT_ID = '137672386619-sc0c1nolarfe4or9kbg5ftv9cn737ph3.apps.googleusercontent.com';
+const SCOPES = 'https://www.googleapis.com/auth/drive.appdata';
+const FILE_NAME = 'timetracker-data.json';
+const LS_KEY = 'tt_data';
+
+let accessToken = null;
+let driveFileId = null;
+let syncTimeout = null;
+let state = { entries: [], activeTask: null, activeStart: null };
+let tickInterval = null;
+
+// ── Utils ──────────────────────────────────────────────────
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function fmt(ms) {
+  const s = Math.floor(ms / 1000);
+  return `${pad(Math.floor(s/3600))}:${pad(Math.floor((s%3600)/60))}:${pad(s%60)}`;
+}
+
+function fmtShort(ms) {
+  const t = Math.floor(ms / 60000);
+  const h = Math.floor(t / 60), m = t % 60;
+  return h > 0 ? `${h}h ${pad(m)}m` : `${m}m`;
+}
+
+function fmtTime(ts) {
+  return new Date(ts).toLocaleTimeString('lv-LV', { hour: '2-digit', minute: '2-digit' });
+}
+
+function todayKey() { return new Date().toISOString().slice(0, 10); }
+
+function fmtDate(s) {
+  return new Date(s + 'T12:00:00').toLocaleDateString('lv-LV', {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+  });
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function showToast(msg, duration) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), duration || 2500);
+}
+
+function setSyncStatus(cls, label) {
+  document.getElementById('sync-dot').className = 'sync-dot' + (cls ? ' ' + cls : '');
+  document.getElementById('sync-label').textContent = label;
+}
+
+// ── Local storage ──────────────────────────────────────────
+
+function saveLocal(data) {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(data)); } catch(e) {}
+}
+
+function loadLocal() {
+  try { const s = localStorage.getItem(LS_KEY); return s ? JSON.parse(s) : null; } catch(e) { return null; }
+}
+
+function getLocalHistory() {
+  const days = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith('tt_day_')) {
+      try { days.push(JSON.parse(localStorage.getItem(k))); } catch(e) {}
+    }
+  }
+  return days;
+}
+
+// ── Auth ───────────────────────────────────────────────────
+
+function handleAuth() {
+  if (accessToken) {
+    accessToken = null;
+    driveFileId = null;
+    document.getElementById('auth-btn').textContent = 'Sign in with Google';
+    setSyncStatus('', 'not signed in');
+    showToast('Signed out — data saved locally');
+    return;
+  }
+  const client = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID,
+    scope: SCOPES,
+    callback: async (resp) => {
+      if (resp.error) { setSyncStatus('error', 'auth failed'); return; }
+      accessToken = resp.access_token;
+      document.getElementById('auth-btn').textContent = 'Sign out';
+      setSyncStatus('syncing', 'connecting…');
+      await initDrive();
+    }
+  });
+  client.requestAccessToken();
+}
+
+// ── Drive API ──────────────────────────────────────────────
+
+async function driveGet(url) {
+  const r = await fetch(url, { headers: { 'Authorization': 'Bearer ' + accessToken } });
+  if (!r.ok) throw new Error('Drive GET failed: ' + r.status);
+  return r.json();
+}
+
+async function findFile() {
+  const res = await driveGet(
+    `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=name%3D'${FILE_NAME}'&fields=files(id)`
+  );
+  return res.files && res.files.length > 0 ? res.files[0].id : null;
+}
+
+async function readDriveFile(id) {
+  const r = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${id}?alt=media`,
+    { headers: { 'Authorization': 'Bearer ' + accessToken } }
+  );
+  if (!r.ok) throw new Error('Drive read failed');
+  return r.json();
+}
+
+async function createDriveFile(data) {
+  const boundary = 'tt_boundary_xyz';
+  const body = [
+    '--' + boundary,
+    'Content-Type: application/json; charset=UTF-8',
+    '',
+    JSON.stringify({ name: FILE_NAME, parents: ['appDataFolder'] }),
+    '--' + boundary,
+    'Content-Type: application/json',
+    '',
+    JSON.stringify(data),
+    '--' + boundary + '--'
+  ].join('\r\n');
+
+  const r = await fetch(
+    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',
+    {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + accessToken,
+        'Content-Type': 'multipart/related; boundary=' + boundary
+      },
+      body
+    }
+  );
+  if (!r.ok) throw new Error('Drive create failed');
+  const res = await r.json();
+  return res.id;
+}
+
+async function updateDriveFile(id, data) {
+  await fetch(
+    `https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`,
+    {
+      method: 'PATCH',
+      headers: {
+        'Authorization': 'Bearer ' + accessToken,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(data)
+    }
+  );
+}
+
+// ── Drive sync ─────────────────────────────────────────────
+
+function buildBlob() {
+  return { today: state, history: getLocalHistory() };
+}
+
+function applyBlob(data) {
+  if (data.today) state = data.today;
+  if (data.history) {
+    data.history.forEach(d => {
+      localStorage.setItem('tt_day_' + d.date, JSON.stringify(d));
+    });
+  }
+}
+
+async function initDrive() {
+  try {
+    driveFileId = await findFile();
+    if (driveFileId) {
+      const remote = await readDriveFile(driveFileId);
+      // prefer whichever today has more entries
+      const localBlob = loadLocal();
+      if (localBlob && localBlob.today && localBlob.today.entries) {
+        const remoteEntries = (remote.today && remote.today.entries) ? remote.today.entries.length : 0;
+        if (localBlob.today.entries.length > remoteEntries) {
+          remote.today = localBlob.today;
+        }
+      }
+      applyBlob(remote);
+      showToast('Synced from Google Drive ✓');
+    } else {
+      const blob = loadLocal() || buildBlob();
+      driveFileId = await createDriveFile(blob);
+      applyBlob(blob);
+      showToast('Connected to Google Drive ✓');
+    }
+    setSyncStatus('synced', 'synced');
+    renderLog();
+    renderHistory();
+    // restore active task ticker if running
+    if (state.activeTask && state.activeStart) {
+      document.getElementById('active-name').textContent = state.activeTask;
+      document.getElementById('active-card').classList.add('visible');
+      document.getElementById('start-btn').disabled = true;
+      clearInterval(tickInterval);
+      tickInterval = setInterval(() => {
+        document.getElementById('active-timer').textContent = fmt(Date.now() - state.activeStart);
+      }, 1000);
+    }
+  } catch(e) {
+    setSyncStatus('error', 'sync error');
+    showToast('Drive sync failed — using local storage', 3500);
+    console.error(e);
+  }
+}
+
+function scheduleSave() {
+  saveLocal(buildBlob());
+  clearTimeout(syncTimeout);
+  syncTimeout = setTimeout(async () => {
+    if (!accessToken || !driveFileId) return;
+    setSyncStatus('syncing', 'saving…');
+    try {
+      await updateDriveFile(driveFileId, buildBlob());
+      setSyncStatus('synced', 'synced');
+    } catch(e) {
+      setSyncStatus('error', 'sync error');
+    }
+  }, 1500);
+}
+
+// ── Task logic ─────────────────────────────────────────────
+
+function startTask() {
+  const input = document.getElementById('task-input');
+  const name = input.value.trim();
+  if (!name) { input.focus(); return; }
+  if (state.activeTask) stopTask();
+
+  const now = Date.now();
+  if (state.entries.length > 0) {
+    const last = state.entries[state.entries.length - 1];
+    if (last.end && now - last.end > 5000) {
+      state.entries.push({ type: 'pause', start: last.end, end: now, ms: now - last.end });
+    }
+  }
+
+  state.activeTask = name;
+  state.activeStart = now;
+  input.value = '';
+  document.getElementById('active-name').textContent = name;
+  document.getElementById('active-card').classList.add('visible');
+  document.getElementById('start-btn').disabled = true;
+
+  clearInterval(tickInterval);
+  tickInterval = setInterval(() => {
+    document.getElementById('active-timer').textContent = fmt(Date.now() - state.activeStart);
+  }, 1000);
+
+  scheduleSave();
+  renderLog();
+}
+
+function stopTask() {
+  if (!state.activeTask) return;
+  const now = Date.now();
+  state.entries.push({ type: 'work', name: state.activeTask, start: state.activeStart, end: now, ms: now - state.activeStart });
+  state.activeTask = null;
+  state.activeStart = null;
+  clearInterval(tickInterval);
+  document.getElementById('active-card').classList.remove('visible');
+  document.getElementById('active-timer').textContent = '00:00:00';
+  document.getElementById('start-btn').disabled = false;
+  scheduleSave();
+  renderLog();
+}
+
+function endDay() {
+  if (state.activeTask) stopTask();
+  if (state.entries.length === 0) { showToast('Nothing to save yet'); return; }
+
+  const workMs = state.entries.filter(e => e.type === 'work').reduce((s, e) => s + e.ms, 0);
+  const pauseMs = state.entries.filter(e => e.type === 'pause').reduce((s, e) => s + e.ms, 0);
+  const tasks = state.entries.filter(e => e.type === 'work').length;
+  const day = { date: todayKey(), entries: state.entries, workMs, pauseMs, tasks };
+  localStorage.setItem('tt_day_' + todayKey(), JSON.stringify(day));
+
+  state = { entries: [], activeTask: null, activeStart: null };
+  scheduleSave();
+  renderLog();
+  renderHistory();
+  showToast('Day saved ✓');
+}
+
+function clearAll() {
+  if (!confirm('Delete ALL data including history? This cannot be undone.')) return;
+  const keys = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && (k === LS_KEY || k.startsWith('tt_day_'))) keys.push(k);
+  }
+  keys.forEach(k => localStorage.removeItem(k));
+  state = { entries: [], activeTask: null, activeStart: null };
+  if (accessToken && driveFileId) {
+    updateDriveFile(driveFileId, { today: state, history: [] }).catch(() => {});
+  }
+  renderLog();
+  renderHistory();
+  showToast('All data cleared');
+}
+
+// ── Render ─────────────────────────────────────────────────
+
+function renderLog() {
+  const workMs = state.entries.filter(e => e.type === 'work').reduce((s, e) => s + e.ms, 0);
+  const pauseMs = state.entries.filter(e => e.type === 'pause').reduce((s, e) => s + e.ms, 0);
+  const tasks = state.entries.filter(e => e.type === 'work').length;
+
+  document.getElementById('total-work').textContent = fmtShort(workMs);
+  document.getElementById('total-pause').textContent = fmtShort(pauseMs);
+  document.getElementById('total-tasks').textContent = tasks;
+
+  const container = document.getElementById('log-entries');
+  if (state.entries.length === 0) {
+    container.innerHTML = '<div class="log-empty">— no entries yet —</div>';
+    return;
+  }
+
+  container.innerHTML = [...state.entries].reverse().map(e => {
+    if (e.type === 'work') {
+      return `<div class="log-entry">
+        <div class="dot dot-work"></div>
+        <div class="entry-name">${escHtml(e.name)}</div>
+        <div class="entry-dur">${fmtShort(e.ms)}</div>
+        <div class="entry-time">${fmtTime(e.start)} – ${fmtTime(e.end)}</div>
+      </div>`;
+    }
+    return `<div class="log-entry">
+      <div class="dot dot-pause"></div>
+      <div class="entry-name pause-name">pause</div>
+      <div class="entry-dur">${fmtShort(e.ms)}</div>
+      <div class="entry-time">${fmtTime(e.start)} – ${fmtTime(e.end)}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderHistory() {
+  const days = getLocalHistory().sort((a, b) => b.date.localeCompare(a.date));
+  const container = document.getElementById('history-list');
+  if (days.length === 0) {
+    container.innerHTML = '<div class="no-history">— no saved days —</div>';
+    return;
+  }
+  container.innerHTML = days.map((d, i) => `
+    <div class="day-card" id="day-card-${i}">
+      <div class="day-header" onclick="toggleDay(${i})">
+        <span class="day-date">${fmtDate(d.date)}</span>
+        <div class="day-pills">
+          <span class="pill pill-work">${fmtShort(d.workMs)} focused</span>
+          <span class="pill pill-tasks">${d.tasks} blocks</span>
+          <span class="pill pill-pause">pause ${fmtShort(d.pauseMs)}</span>
+          <span class="chevron">▾</span>
+        </div>
+      </div>
+      <div class="day-entries" id="day-entries-${i}">
+        ${d.entries.filter(e => e.type === 'work').map(e => `
+          <div class="day-entry">
+            <div class="dot dot-work" style="width:5px;height:5px;margin:auto"></div>
+            <div class="day-entry-name">${escHtml(e.name)}</div>
+            <div class="day-entry-dur">${fmtShort(e.ms)}</div>
+            <div class="day-entry-time">${fmtTime(e.start)} – ${fmtTime(e.end)}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+function toggleDay(i) {
+  document.getElementById('day-card-' + i)?.classList.toggle('open');
+  document.getElementById('day-entries-' + i)?.classList.toggle('open');
+}
+
+// ── Init ───────────────────────────────────────────────────
+
+function init() {
+  const local = loadLocal();
+  if (local) {
+    applyBlob(local);
+  }
+  if (state.activeTask && state.activeStart) {
+    document.getElementById('active-name').textContent = state.activeTask;
+    document.getElementById('active-card').classList.add('visible');
+    document.getElementById('start-btn').disabled = true;
+    clearInterval(tickInterval);
+    tickInterval = setInterval(() => {
+      document.getElementById('active-timer').textContent = fmt(Date.now() - state.activeStart);
+    }, 1000);
+  }
+  renderLog();
+  renderHistory();
+}
+
+document.getElementById('task-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') startTask();
+});
+
+init();
+</script>
+</body>
+</html>
